@@ -125,6 +125,7 @@ This project contains a curated list of awesome mantine documentations, librarie
 ### Miscellaneous
 
 - [react-data-fetching](https://github.com/KevinVandy/react-data-fetching) - A repository to showcase different ways to fetch data in React.
+- [Lofting](https://lofting.dev) - Free browser extension and CLI that copies a Mantine app into Figma as editable layers, each named after its Mantine component and variant (from `mantine-Button-root`, `data-variant` and `data-size`)
 
 ## Videos
 
