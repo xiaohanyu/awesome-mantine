@@ -48,6 +48,7 @@ This project contains a curated list of awesome mantine documentations, librarie
 -  [Mantine Marquee](https://gfazioli.github.io/mantine-marquee) - A Mantine component that allows you to create a marquee effect with a list of elements.
 -  [Mantine Mask](https://gfazioli.github.io/mantine-mask/) - A Mantine component that applies a cursor‑follow or static spotlight using CSS masks, revealing content inside the spotlight and softly fading the outside.
 -  [Mantine Onboarding Tour](https://gfazioli.github.io/mantine-onboarding-tour/) - A Mantine component enables you to create a onboarding-tour effect using overlays, popovers, and onboarding tours, which enhances element visibility and interactivity.
+-  [Mantine Orb](https://gfazioli.github.io/mantine-orb/) - The face of a voice or AI feature: a sphere of liquid light with four states (idle, listening, thinking, speaking) that follows the level of a voice, a press-to-talk button, and a hook that reads the level from a microphone, a media element or an analyser.
 -  [Mantine Parallax](https://gfazioli.github.io/mantine-parallax/) - A Mantine component that allows you to create the famous Apple TV parallax effect
 -  [Mantine Picker](https://gfazioli.github.io/mantine-picker/) - A Mantine component that allows you to create a picker effect with a list of elements
 -  [Mantine QRCode](https://gfazioli.github.io/mantine-qr-code/) - A highly customizable QR Code component for React built with Mantine. Custom dot/corner styles, image overlay, SVG/PNG download hook, and full Styles API.
