@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { NO_FILTERS, browse, fromSearch, spotlight, toSearch } from '../lib/browse.ts';
+
+const entry = (name, more = {}) => ({
+  id: name.toLowerCase().replace(/\W+/g, '-'),
+  name,
+  url: `https://${name.toLowerCase().replace(/\W+/g, '')}.dev`,
+  description: '',
+  kind: 'library',
+  section: 'Libraries',
+  group: null,
+  addedAt: '2026-01-01',
+  preview: '/previews/x.webp',
+  repo: null,
+  npm: null,
+  ...more,
+});
+const names = (entries) => entries.map(({ name }) => name);
+const LIST = [
+  entry('Mantine Gantt', { description: 'Chart with a table view.', npm: { name: 'mantine-gantt', mantine: [9] } }),
+  entry('Mantine DataTable', { npm: { name: 'mantine-datatable', mantine: [9, 8], weeklyDownloads: 50 } }),
+  entry('React Table', { group: 'Data', addedAt: '2026-05-01', repo: { name: 'a/b', stars: 9, pushedAt: '2026-06-01' } }),
+  entry('Vite template', { kind: 'template' }),
+];
+
+test('no filter keeps the README order', () => {
+  assert.deepEqual(names(browse(LIST, NO_FILTERS)), names(LIST));
+});
+
+test('a name match comes before a description match, and every word must match', () => {
+  assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, query: ' TABLE ' })), ['React Table', 'Mantine DataTable', 'Mantine Gantt']);
+  assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, query: 'data-table' })), ['Mantine DataTable']);
+  assert.deepEqual(browse(LIST, { ...NO_FILTERS, query: 'table zebra' }), []);
+});
+
+test('filters combine', () => {
+  assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, mantine: 8 })), ['Mantine DataTable']);
+  assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, kind: 'template' })), ['Vite template']);
+  assert.deepEqual(browse(LIST, { ...NO_FILTERS, kind: 'template', mantine: 9 }), []);
+});
+
+test('an unknown number sorts last', () => {
+  assert.equal(browse(LIST, { ...NO_FILTERS, sort: 'stars' })[0].name, 'React Table');
+  assert.equal(browse(LIST, { ...NO_FILTERS, sort: 'downloads' })[0].name, 'Mantine DataTable');
+  assert.equal(browse(LIST, { ...NO_FILTERS, sort: 'newest' })[0].name, 'React Table');
+});
+
+test('filters survive the URL, and a made-up URL is harmless', () => {
+  const filters = { query: 'data table', kind: 'library', group: 'Data and Tables', mantine: 9, sort: 'stars' };
+  assert.deepEqual(fromSearch(toSearch(filters)), filters);
+  assert.equal(toSearch(NO_FILTERS), '');
+  assert.deepEqual(fromSearch('?kind=nope&sort=toString&mantine=abc'), NO_FILTERS);
+});
+
+test('the spotlight changes by the day, not by the hour, one entry per owner', () => {
+  const many = Array.from({ length: 30 }, (_, n) =>
+    entry(`P${n}`, { repo: { name: `owner${n % 10}/p${n}`, stars: 1, pushedAt: '2026-12-01' } })
+  );
+  const pick = (date) => names(spotlight(many, date));
+  assert.deepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-24T23:00:00Z'));
+  assert.notDeepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-25T01:00:00Z'));
+  const owners = spotlight(many, '2026-12-24').map((e) => e.repo.name.split('/')[0]);
+  assert.equal(new Set(owners).size, 7);
+  assert.deepEqual(spotlight([entry('Old', { repo: { name: 'a/b', stars: 1, pushedAt: '2020-01-01' } })], '2026-12-24'), []);
+});
