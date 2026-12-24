@@ -1,0 +1,316 @@
+/**
+ * Writes data/catalog.json and public/previews/ from the README, GitHub, npm and each project's
+ * own page.
+ *
+ *   npm run catalog                  everything (GITHUB_TOKEN, or the `gh` CLI's login)
+ *   npm run catalog -- --no-previews skip the images
+ *
+ * Every lookup but the README is best effort: an entry whose numbers cannot be read is still
+ * shown, without them. If GitHub or npm answers nothing at all the script fails, so a deploy keeps
+ * the previous site instead of publishing an empty one.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import semver from 'semver';
+import sharp from 'sharp';
+import { datesFromHistory, normalizeUrl, parseReadme } from './readme.mjs';
+
+const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(SITE, '..');
+const PREVIEWS = path.join(SITE, 'public/previews');
+const PREVIEW = { width: 800, height: 420 };
+const withPreviews = !process.argv.includes('--no-previews');
+
+const warn = (message) =>
+  console.warn(process.env.GITHUB_ACTIONS ? `::warning::${message}` : `warning: ${message}`);
+
+async function pool(items, size, run) {
+  const queue = [...items.entries()];
+  const results = [];
+  await Promise.all(
+    Array.from({ length: size }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        results[next[0]] = await run(next[1]);
+      }
+    })
+  );
+  return results;
+}
+
+async function request(url, { as = 'json', timeout = 15_000, ...options } = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { 'user-agent': 'awesome-mantine-site', ...options.headers },
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!response.ok) {
+    throw new Error(`${response.status} ${url}`);
+  }
+  if (as === 'buffer') {
+    return { body: Buffer.from(await response.arrayBuffer()), url: response.url };
+  }
+  return { body: await response[as](), url: response.url };
+}
+
+function git(...args) {
+  return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+}
+
+function githubToken() {
+  if (process.env.GITHUB_TOKEN) {
+    return process.env.GITHUB_TOKEN;
+  }
+  try {
+    return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim();
+  } catch {
+    throw new Error('Set GITHUB_TOKEN, or sign in with `gh auth login`.');
+  }
+}
+
+async function githubGraphql(query) {
+  const { body } = await request('https://api.github.com/graphql', {
+    method: 'POST',
+    timeout: 30_000,
+    headers: { authorization: `bearer ${githubToken()}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  if (!body.data) {
+    throw new Error(`GitHub: ${JSON.stringify(body.errors ?? body)}`);
+  }
+  return body.data;
+}
+
+function readmeHistory() {
+  const log = git('log', '--reverse', '--format=%H %aI', '--', 'README.md').trim().split('\n');
+  return log.map((line) => {
+    const [sha, date] = line.split(' ');
+    return { date, markdown: git('show', `${sha}:README.md`) };
+  });
+}
+
+/** `owner/name` from a GitHub link or a project page on github.io. */
+function repoFromUrl(url) {
+  const { hostname, pathname } = new URL(url);
+  const [first, second] = pathname.split('/').filter(Boolean);
+  if (hostname === 'github.com' && first && second) {
+    return `${first}/${second}`;
+  }
+  if (hostname.endsWith('.github.io') && first) {
+    return `${hostname.replace('.github.io', '')}/${first}`;
+  }
+  return null;
+}
+
+async function readRepos(repos) {
+  const data = {};
+  for (let i = 0; i < repos.length; i += 25) {
+    const batch = repos.slice(i, i + 25);
+    const fields = batch.map((repo, n) => {
+      const [owner, name] = repo.split('/').map((part) => JSON.stringify(part));
+      return `r${n}: repository(owner: ${owner}, name: ${name}) {
+        nameWithOwner stargazerCount pushedAt isArchived
+        root: object(expression: "HEAD:package.json") { ... on Blob { text } }
+        inner: object(expression: "HEAD:package/package.json") { ... on Blob { text } }
+      }`;
+    });
+    const answer = await githubGraphql(`{ ${fields.join('\n')} }`);
+    batch.forEach((repo, n) => {
+      data[repo] = answer[`r${n}`];
+    });
+  }
+  return data;
+}
+
+function publishedName(repo) {
+  for (const blob of [repo?.inner, repo?.root]) {
+    try {
+      const manifest = JSON.parse(blob?.text ?? 'null');
+      if (manifest?.name && !manifest.private) {
+        return manifest.name;
+      }
+    } catch {
+      // Not a manifest we can read: the entry goes without npm data.
+    }
+  }
+  return null;
+}
+
+/**
+ * Weekly downloads by package, from npm's search: a page of "mantine" results holds 250 packages,
+ * where the downloads API wants one call per scoped package. Both block a burst, so the calls go
+ * one at a time and a refusal keeps what was already read.
+ */
+async function readDownloads(names) {
+  const found = {};
+  const missing = () => names.filter((name) => !(name in found));
+  const search = async (text, from = 0) => {
+    const query = new URLSearchParams({ text, size: '250', from: String(from) });
+    const { body } = await request(`https://registry.npmjs.org/-/v1/search?${query}`);
+    for (const { package: { name }, downloads } of body.objects) {
+      found[name] ??= downloads?.weekly ?? null;
+    }
+    return body.total;
+  };
+  try {
+    const total = await search('mantine');
+    for (let from = 250; from < Math.min(total, 1500) && missing().length > 0; from += 250) {
+      await search('mantine', from);
+    }
+    for (const name of missing()) {
+      await search(name);
+    }
+  } catch (error) {
+    warn(`npm downloads: ${error.message}`);
+  }
+  return found;
+}
+
+async function readPackage(name, tag, majors) {
+  const { body: manifest } = await request(`https://registry.npmjs.org/${name.replace('/', '%2f')}/${tag}`);
+  const range = manifest.peerDependencies?.['@mantine/core'] ?? manifest.dependencies?.['@mantine/core'];
+  return {
+    name,
+    version: manifest.version,
+    weeklyDownloads: null,
+    mantine:
+      range && semver.validRange(range)
+        ? majors.filter((major) => semver.intersects(range, `${major}.x`))
+        : [],
+  };
+}
+
+const decode = (text) => text.replace(/&amp;/g, '&').replace(/&#x2F;/gi, '/').replace(/&#38;/g, '&');
+
+/** The image a project chose for itself: its page's social card. */
+async function savePreview(entry) {
+  try {
+    const { body: html, url: finalUrl } = await request(entry.url, { as: 'text' });
+    const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
+    const meta = ['og:image', 'og:image:url', 'twitter:image']
+      .map((key) => metas.find((tag) => new RegExp(`(?:property|name)=["']?${key}["'\\s>]`, 'i').test(tag)))
+      .find(Boolean);
+    const source = meta?.match(/content=(?:"([^"]+)"|'([^']+)')/i);
+    if (!source) {
+      return null;
+    }
+    const image = new URL(decode(source[1] ?? source[2]), finalUrl);
+    const { body } = await request(image, { as: 'buffer', timeout: 20_000 });
+    const { width = 0, height = 0 } = await sharp(body).metadata();
+    // A logo or a tall screenshot makes a poor card: those fall back to the drawn one.
+    if (width < 400 || width / height < 1.2 || width / height > 3) {
+      return null;
+    }
+    await sharp(body)
+      .resize({ ...PREVIEW, fit: 'cover', position: 'centre' })
+      .webp({ quality: 78 })
+      .toFile(path.join(PREVIEWS, `${entry.id}.webp`));
+    return `/previews/${entry.id}.webp`;
+  } catch {
+    return null;
+  }
+}
+
+const { entries, problems } = parseReadme(await readFile(path.join(ROOT, 'README.md'), 'utf8'));
+problems.forEach(({ line, text }) => warn(`README.md:${line} is not "- [Name](url) - Description.": ${text}`));
+if (entries.length === 0) {
+  throw new Error('No entry found in README.md');
+}
+
+const hints = JSON.parse(await readFile(path.join(SITE, 'data/hints.json'), 'utf8'));
+const hintFor = (entry) => hints[normalizeUrl(entry.url)] ?? {};
+const dates = datesFromHistory(
+  entries.map((entry) => ({ ...entry, was: hintFor(entry).was })),
+  readmeHistory()
+);
+
+const repoOf = (entry) => hintFor(entry).repo ?? repoFromUrl(entry.url);
+const repos = await readRepos([...new Set(entries.map(repoOf).filter(Boolean))]);
+if (!Object.values(repos).some(Boolean)) {
+  throw new Error('GitHub answered for no repository');
+}
+
+const { mantine } = await githubGraphql(`{
+  mantine: repository(owner: "mantinedev", name: "mantine") {
+    releases(first: 5, orderBy: { field: CREATED_AT, direction: DESC }) {
+      nodes { tagName name publishedAt url isPrerelease }
+    }
+  }
+}`);
+const releases = mantine.releases.nodes.filter((release) => !release.isPrerelease);
+const { body: core } = await request('https://registry.npmjs.org/@mantine%2fcore/latest');
+const current = semver.major(core.version);
+const majors = Array.from({ length: 4 }, (_, n) => current - n);
+
+const packages = {};
+await pool(entries.filter((entry) => entry.kind === 'library'), 8, async (entry) => {
+  const hint = hintFor(entry);
+  const name = hint.npm ?? publishedName(repos[repoOf(entry)]);
+  if (!name) {
+    warn(`${entry.name}: no npm package found, add it to site/data/hints.json`);
+    return;
+  }
+  try {
+    packages[entry.id] = await readPackage(name, hint.tag ?? 'latest', majors);
+  } catch (error) {
+    warn(`${entry.name}: ${error.message}`);
+  }
+});
+if (Object.keys(packages).length === 0) {
+  throw new Error('npm answered for no package');
+}
+const downloads = await readDownloads([...new Set(Object.values(packages).map(({ name }) => name))]);
+for (const pack of Object.values(packages)) {
+  pack.weeklyDownloads = downloads[pack.name] ?? null;
+}
+const uncounted = Object.values(packages).filter(({ weeklyDownloads }) => weeklyDownloads === null);
+if (uncounted.length > 0) {
+  warn(`no download count for ${uncounted.map(({ name }) => name).join(', ')}`);
+}
+
+let previews = [];
+if (withPreviews) {
+  await rm(PREVIEWS, { recursive: true, force: true });
+  await mkdir(PREVIEWS, { recursive: true });
+  // A github.com page's card only repeats the repository's name and numbers.
+  previews = await pool(entries, 10, (entry) =>
+    new URL(entry.url).hostname === 'github.com' ? null : savePreview(entry)
+  );
+} else {
+  const files = new Set(await readdir(PREVIEWS).catch(() => []));
+  previews = entries.map(({ id }) => (files.has(`${id}.webp`) ? `/previews/${id}.webp` : null));
+}
+
+const catalog = {
+  generatedAt: new Date().toISOString(),
+  mantine: { version: core.version, major: current, majors, releases },
+  sections: [...new Set(entries.map(({ section }) => section))].map((name) => ({
+    name,
+    groups: [...new Set(entries.filter((e) => e.section === name && e.group).map((e) => e.group))],
+  })),
+  entries: entries.map((entry, n) => {
+    const repo = repos[repoOf(entry)];
+    return {
+      ...entry,
+      addedAt: dates[entry.id],
+      preview: previews[n],
+      repo: repo
+        ? {
+            name: repo.nameWithOwner,
+            url: `https://github.com/${repo.nameWithOwner}`,
+            stars: repo.stargazerCount,
+            pushedAt: repo.pushedAt,
+          }
+        : null,
+      npm: packages[entry.id] ?? null,
+    };
+  }),
+};
+await writeFile(path.join(SITE, 'data/catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`);
+
+const count = (test) => catalog.entries.filter(test).length;
+console.log(
+  `${entries.length} entries, ${count((e) => e.repo)} with a repository, ${count((e) => e.npm)} with a package, ` +
+    `${count((e) => e.preview)} with a preview, Mantine ${core.version}`
+);
