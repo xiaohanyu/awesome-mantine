@@ -41,3 +41,22 @@ test('a build with most numbers missing stops, one with a few missing goes on', 
   requireMost('npm', 43, 45);
   requireMost('npm', 0, 0);
 });
+
+test('the threshold is nine in ten', () => {
+  requireMost('npm', 9, 10);
+  assert.throws(() => requireMost('npm', 8, 10));
+});
+
+test('it waits as long as the server asks, and tries again when the network drops', async () => {
+  const waits = [];
+  const answers = [
+    () => new Response('', { status: 403, headers: { 'retry-after': '12' } }),
+    () => {
+      throw new TypeError('fetch failed');
+    },
+    () => new Response('{}'),
+  ];
+  globalThis.fetch = async () => answers.shift()();
+  await request('https://x.dev', { retries: 2, wait: async (ms) => waits.push(ms) });
+  assert.deepEqual(waits, [12_000, 3000]);
+});

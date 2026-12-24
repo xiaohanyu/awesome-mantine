@@ -17,21 +17,26 @@ export async function request(url, { as = 'json', timeout = 15_000, retries = 0,
         const body = as === 'buffer' ? Buffer.from(await response.arrayBuffer()) : await response[as]();
         return { body, url: response.url };
       }
-      failure = Object.assign(new Error(`${response.status} ${url}`), { status: response.status });
+      // GitHub refuses a burst with a 403 that says when to come back.
+      const transient = TRANSIENT.has(response.status) || (response.status === 403 && response.headers.has('retry-after'));
+      failure = Object.assign(new Error(`${response.status} ${String(url).split('?')[0]}`), { status: response.status, transient });
       delay = Math.max(delay, Math.min(Number(response.headers.get('retry-after')) || 0, 30) * 1000);
     } catch (error) {
       failure = error;
     }
-    if (attempt >= retries || (failure.status && !TRANSIENT.has(failure.status))) {
+    if (attempt >= retries || (failure.status && !failure.transient)) {
       throw failure;
     }
     await wait(delay);
   }
 }
 
-/** Stops the build when too little was read: the page would go out with most of its numbers gone. */
-export function requireMost(what, read, expected) {
-  if (read < expected * 0.9) {
+/**
+ * Stops the build when too little was read: the page would go out with most of its numbers gone.
+ * What no longer exists is an answer, not a refusal: leave it out of `expected`.
+ */
+export function requireMost(what, read, expected, share = 0.9) {
+  if (read < expected * share) {
     throw new Error(`${what}: only ${read} of ${expected} could be read, keeping the published site`);
   }
 }

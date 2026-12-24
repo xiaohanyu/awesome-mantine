@@ -103,9 +103,9 @@ export function fromSearch(search: string): Filters {
 }
 
 /**
- * The entries in the spotlight: a different handful each day, picked by the date alone, one per
- * owner, among those with a preview and, where the repository is known, a commit in the last year.
- * Nobody chooses them.
+ * The entries in the spotlight: a different handful each day, picked by the date alone. The draw is
+ * among owners, then among what each one has, so a longer list of projects gives no better odds.
+ * Only entries with a preview and, where the repository is known, a commit in the last year.
  */
 export function spotlight(entries: Entry[], date: string, count = 7): Entry[] {
   const day = Math.floor(Date.parse(date) / 86_400_000);
@@ -118,11 +118,14 @@ export function spotlight(entries: Entry[], date: string, count = 7): Entry[] {
     value = Math.imul(value ^ (value >>> 15), 2246822507);
     return (value ^ (value >>> 13)) >>> 0;
   };
-  const owners = new Set<string>();
-  return entries
+  const owners = new Map<string, Entry>();
+  entries
     .filter((e) => e.preview && e.kind !== 'video' && e.section !== 'Official Links')
     .filter((e) => !e.repo || Date.parse(e.repo.lastCommitAt) > year)
     .sort((a, b) => hash(a.id) - hash(b.id))
-    .filter(({ owner }) => !owners.has(owner) && owners.add(owner))
-    .slice(0, count);
+    .forEach((entry) => owners.has(entry.owner) || owners.set(entry.owner, entry));
+  return [...owners]
+    .sort(([a], [b]) => hash(`@${a}`) - hash(`@${b}`))
+    .slice(0, count)
+    .map(([, entry]) => entry);
 }

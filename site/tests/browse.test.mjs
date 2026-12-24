@@ -68,3 +68,14 @@ test('the spotlight changes by the day, not by the hour, one entry per owner', (
   assert.equal(new Set(owners).size, 7);
   assert.deepEqual(spotlight([entry('Old', { repo: { name: 'a/b', stars: 1, lastCommitAt: '2020-01-01' } })], '2026-12-24'), []);
 });
+
+test('many projects give an owner no better odds in the spotlight', () => {
+  const many = Array.from({ length: 40 }, (_, n) => entry(`Many${n}`, { owner: 'many', preview: '/x.webp' }));
+  const single = Array.from({ length: 19 }, (_, n) => entry(`One${n}`, { owner: `one${n}`, preview: '/x.webp' }));
+  let days = 0;
+  for (let day = 0; day < 1000; day += 1) {
+    days += spotlight([...many, ...single], new Date(day * 86_400_000).toISOString(), 5).some((e) => e.owner === 'many');
+  }
+  // 5 places for 20 owners: one day in four.
+  assert.ok(days > 200 && days < 300, `${days} days in 1000`);
+});

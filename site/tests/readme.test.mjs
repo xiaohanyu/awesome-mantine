@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { datesFromHistory, normalizeUrl, parseReadme } from '../scripts/readme.mjs';
+import { datesFromHistory, missing, normalizeUrl, parseReadme } from '../scripts/readme.mjs';
 
 const README = `# Awesome
 
@@ -78,4 +78,11 @@ test('URLs compare without scheme, www, query or final slash', () => {
   assert.equal(normalizeUrl('http://www.Site.dev/a/?ref=x#top'), 'site.dev/a');
   assert.equal(normalizeUrl('https://www.youtube.com/watch?v=Ab1&t=9'), 'youtube.com/watch?v=Ab1');
   assert.notEqual(normalizeUrl('https://youtube.com/watch?v=Ab1'), normalizeUrl('https://youtube.com/watch?v=aB1'));
+});
+
+test('a README without libraries is refused, a horizontal rule is not an entry', () => {
+  assert.equal(missing(parseReadme('## Libraries\n- [A](https://a.dev) - x\n\n* * *').entries), null);
+  assert.deepEqual(parseReadme('## Libraries\n* * *\n- - -').problems, []);
+  assert.match(missing(parseReadme('## Components\n- [A](https://a.dev) - x').entries), /KIND_BY_SECTION/);
+  assert.match(missing([]), /No entry/);
 });

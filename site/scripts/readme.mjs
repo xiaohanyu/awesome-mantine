@@ -22,6 +22,17 @@ const KIND_BY_SECTION = {
   Videos: 'video',
 };
 
+/** Why the page cannot be built from these entries, if so. */
+export function missing(entries) {
+  if (entries.length === 0) {
+    return 'No entry found in README.md';
+  }
+  if (!entries.some(({ kind }) => kind === 'library')) {
+    return 'No entry under "## Libraries" in README.md: if the section has a new name, update KIND_BY_SECTION in site/scripts/readme.mjs';
+  }
+  return null;
+}
+
 export function slugify(text) {
   return text
     .toLowerCase()
@@ -67,7 +78,7 @@ export function parseReadme(markdown) {
       }
       return;
     }
-    if (!section || NOT_A_LIST.has(section) || !/^\s*[-*+][\s[]/.test(line)) {
+    if (!section || NOT_A_LIST.has(section) || !/^\s*[-*+][\s[]/.test(line) || /^\s*([-*]\s*){3,}$/.test(line)) {
       return;
     }
 

@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 import sharp from 'sharp';
-import { FORMAT, datesFromHistory, normalizeUrl, parseReadme } from './readme.mjs';
+import { FORMAT, datesFromHistory, missing as missingFrom, normalizeUrl, parseReadme } from './readme.mjs';
 import { request, requireMost } from './request.mjs';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,7 +67,7 @@ async function githubGraphql(query) {
   if (!body.data) {
     throw new Error(`GitHub: ${JSON.stringify(body.errors ?? body)}`);
   }
-  return body.data;
+  return { ...body.data, errors: body.errors ?? [] };
 }
 
 /** Every README `main` has had, dated by when it landed there and not by when it was written. */
@@ -94,6 +94,7 @@ function repoFromUrl(url) {
 
 async function readRepos(repos) {
   const data = {};
+  const gone = [];
   for (let i = 0; i < repos.length; i += 25) {
     const batch = repos.slice(i, i + 25);
     const fields = batch.map((repo, n) => {
@@ -109,8 +110,15 @@ async function readRepos(repos) {
     const answer = await githubGraphql(`{ ${fields.join('\n')} }`);
     batch.forEach((repo, n) => {
       data[repo] = answer[`r${n}`];
+      if (answer.errors.some(({ type, path: at }) => type === 'NOT_FOUND' && at?.[0] === `r${n}`)) {
+        gone.push(repo);
+      }
     });
   }
+  if (gone.length > 0) {
+    warn(`no longer on GitHub: ${gone.join(', ')}`);
+  }
+  requireMost('GitHub repositories', Object.values(data).filter(Boolean).length, repos.length - gone.length);
   return data;
 }
 
@@ -154,6 +162,7 @@ async function readDownloads(names) {
     }
   } catch (error) {
     warn(`npm downloads: ${error.message}`);
+    requireMost('npm download counts', names.length - missing().length, names.length);
   }
   return found;
 }
@@ -190,7 +199,7 @@ const decode = (text) => text.replace(/&amp;/g, '&').replace(/&#x2F;/gi, '/').re
 /** The image a project chose for itself: its page's social card. */
 async function readPreview(entry) {
   try {
-    const { body: html, url: finalUrl } = await request(entry.url, { as: 'text' });
+    const { body: html, url: finalUrl } = await request(entry.url, { as: 'text', retries: 1 });
     const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
     const meta = ['og:image', 'og:image:url', 'twitter:image']
       .map((key) => metas.find((tag) => new RegExp(`(?:property|name)=["']?${key}["'\\s>]`, 'i').test(tag)))
@@ -200,7 +209,7 @@ async function readPreview(entry) {
       return null;
     }
     const image = new URL(decode(source[1] ?? source[2]), finalUrl);
-    const { body } = await request(image, { as: 'buffer', timeout: 20_000 });
+    const { body } = await request(image, { as: 'buffer', timeout: 20_000, retries: 1 });
     const { width = 0, height = 0 } = await sharp(body).metadata();
     // A logo or a tall screenshot makes a poor card: those fall back to the drawn one.
     if (width < 400 || width / height < 1.2 || width / height > 3) {
@@ -212,15 +221,16 @@ async function readPreview(entry) {
       digest,
       image: await sharp(body).resize({ ...PREVIEW, fit: 'cover', position: 'centre' }).webp({ quality: 78 }).toBuffer(),
     };
-  } catch {
-    return null;
+  } catch (error) {
+    return { failed: `${entry.name} (${error.message})` };
   }
 }
 
 const { entries, problems } = parseReadme(await readFile(path.join(ROOT, 'README.md'), 'utf8'));
 problems.forEach(({ line, text }) => warn(`README.md:${line} is not ${FORMAT}: ${text.trim()}`));
-if (entries.length === 0) {
-  throw new Error('No entry found in README.md');
+const reason = missingFrom(entries);
+if (reason) {
+  throw new Error(reason);
 }
 
 const hints = JSON.parse(await readFile(path.join(SITE, 'data/hints.json'), 'utf8'));
@@ -232,7 +242,6 @@ const dates = datesFromHistory(
 
 const repoOf = (entry) => hintFor(entry).repo ?? repoFromUrl(entry.url);
 const repos = await readRepos([...new Set(entries.map(repoOf).filter(Boolean))]);
-requireMost('GitHub repositories', Object.values(repos).filter(Boolean).length, Object.keys(repos).length);
 
 const { mantine } = await githubGraphql(`{
   mantine: repository(owner: "mantinedev", name: "mantine") {
@@ -251,7 +260,7 @@ const current = semver.major(core.version);
 const majors = Array.from({ length: 4 }, (_, n) => current - n);
 
 const packages = {};
-let named = 0;
+let asked = 0;
 await pool(entries.filter((entry) => entry.kind === 'library'), 8, async (entry) => {
   const hint = hintFor(entry);
   const name = hint.npm ?? publishedName(repos[repoOf(entry)]);
@@ -259,14 +268,17 @@ await pool(entries.filter((entry) => entry.kind === 'library'), 8, async (entry)
     warn(`${entry.name}: no npm package found, add it to site/data/hints.json`);
     return;
   }
-  named += 1;
+  asked += 1;
   try {
     packages[entry.id] = await readPackage(name, hint.tag ?? 'latest', majors);
   } catch (error) {
     warn(`${entry.name}: ${error.message}`);
+    if (error.status === 404) {
+      asked -= 1;
+    }
   }
 });
-requireMost('npm packages', Object.keys(packages).length, named);
+requireMost('npm packages', Object.keys(packages).length, asked);
 const downloads = await readDownloads([...new Set(Object.values(packages).map(({ name }) => name))]);
 for (const pack of Object.values(packages)) {
   pack.weeklyDownloads = downloads[pack.name] ?? null;
@@ -275,7 +287,6 @@ const uncounted = Object.values(packages).filter(({ weeklyDownloads }) => weekly
 if (uncounted.length > 0) {
   warn(`no download count for ${uncounted.map(({ name }) => name).join(', ')}`);
 }
-requireMost('npm download counts', Object.keys(packages).length - uncounted.length, Object.keys(packages).length);
 
 let previews = [];
 if (withPreviews) {
@@ -285,10 +296,16 @@ if (withPreviews) {
   const cards = await pool(entries, 10, (entry) =>
     new URL(entry.url).hostname === 'github.com' ? null : readPreview(entry)
   );
+  const failed = cards.filter((card) => card?.failed).map((card) => card.failed);
+  if (failed.length > 0) {
+    warn(`no answer for the preview of ${failed.join(', ')}`);
+  }
+  // Some sites turn every script away, so only a general failure stops the build.
+  requireMost('project pages', cards.length - failed.length, cards.length, 0.7);
   const used = new Set();
   for (const [n, card] of cards.entries()) {
     previews[n] = null;
-    if (card && !used.has(card.digest)) {
+    if (card?.image && !used.has(card.digest)) {
       used.add(card.digest);
       await writeFile(path.join(PREVIEWS, `${entries[n].id}.webp`), card.image);
       previews[n] = `/previews/${entries[n].id}.webp`;
