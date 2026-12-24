@@ -1,0 +1,193 @@
+/* Only the plane and the light read the pointer, so a frame restyles two elements. */
+@property --wall-x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --wall-y {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.wall {
+  --edge: light-dark(#b9cde4, #0a1a33);
+
+  @mixin larger-than $mantine-breakpoint-md {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 0 auto;
+    width: 56%;
+    perspective: 1500px;
+    perspective-origin: 20% 45%;
+  }
+}
+
+.light {
+  display: none;
+
+  @mixin larger-than $mantine-breakpoint-md {
+    --wall-x: inherit;
+    --wall-y: inherit;
+
+    position: absolute;
+    display: block;
+    top: 50%;
+    left: 50%;
+    width: 900px;
+    height: 900px;
+    margin: -450px;
+    background: radial-gradient(closest-side, light-dark(rgb(116 192 252 / 0.6), rgb(51 154 240 / 0.42)), transparent);
+    pointer-events: none;
+    transform: translate3d(calc(var(--wall-x) * 420px), calc(var(--wall-y) * 320px), 0);
+  }
+}
+
+.plane {
+  display: flex;
+  gap: rem(12px);
+
+  /* Phone: the wall is a tilted strip, swiped sideways. */
+  @mixin smaller-than $mantine-breakpoint-md {
+    margin-inline: -24px;
+    padding: rem(46px) rem(48px) rem(40px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    transform: rotate(-5deg);
+  }
+
+  @mixin larger-than $mantine-breakpoint-md {
+    --wall-x: inherit;
+    --wall-y: inherit;
+
+    position: absolute;
+    top: 50%;
+    left: 8%;
+    gap: rem(18px);
+    transform-style: preserve-3d;
+    transform: translateY(-50%) rotateX(calc(12deg - var(--wall-y) * 4deg)) rotateY(calc(-20deg + var(--wall-x) * 6deg)) rotateZ(-7deg);
+  }
+}
+
+.column {
+  display: flex;
+  gap: rem(12px);
+
+  @mixin larger-than $mantine-breakpoint-md {
+    flex-direction: column;
+    gap: rem(18px);
+    width: rem(236px);
+    transform-style: preserve-3d;
+
+    &:nth-child(1) {
+      margin-top: rem(60px);
+    }
+
+    &:nth-child(2) {
+      margin-top: rem(-10px);
+    }
+
+    &:nth-child(3) {
+      margin-top: rem(-70px);
+    }
+  }
+}
+
+.card {
+  /* The drawings' colours. */
+  --m-surface: light-dark(#fff, #12233f);
+  --m-line: light-dark(#dee2e6, #2d4469);
+  --m-soft: light-dark(#eef2f6, #1c3150);
+  --m-strong: light-dark(#adb5bd, #54709a);
+
+  position: relative;
+  display: block;
+  flex: none;
+  color: light-dark(#0b1a33, #e7f5ff);
+  text-decoration: none;
+  background: light-dark(#fff, #12233f);
+  border-radius: rem(18px);
+  box-shadow:
+    0 0 0 1px light-dark(transparent, rgb(116 192 252 / 0.22)),
+    0 9px 0 var(--edge),
+    0 34px 44px -8px rgb(3 12 32 / 0.55);
+  transition:
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 320ms ease;
+
+  @mixin smaller-than $mantine-breakpoint-md {
+    width: rem(156px);
+  }
+
+  &:hover,
+  &:focus-visible {
+    z-index: 1;
+    transform: translate3d(0, -4px, 60px);
+  }
+
+  &:focus-visible {
+    outline: 4px solid #ffd43b;
+    outline-offset: 4px;
+  }
+
+  &[data-found] {
+    transform: translate3d(0, 0, 46px);
+    box-shadow:
+      0 0 0 3px #4dabf7,
+      0 9px 0 var(--edge),
+      0 34px 44px -8px rgb(3 12 32 / 0.55);
+  }
+
+  &[data-off] {
+    opacity: 0.3;
+    transform: translate3d(0, 0, -70px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: land 900ms calc(var(--order) * 65ms) backwards cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translate3d(60px, -90px, 420px) rotate(5deg);
+  }
+}
+
+.motif {
+  display: block;
+  width: 100%;
+  border-radius: rem(18px) rem(18px) 0 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: rem(8px);
+  padding: rem(2px) rem(16px) rem(13px);
+  font-size: rem(16px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+
+  @mixin smaller-than $mantine-breakpoint-md {
+    padding: 0 rem(11px) rem(9px);
+    font-size: rem(13px);
+  }
+}
+
+.count {
+  min-width: rem(30px);
+  padding: rem(2px) rem(8px);
+  color: light-dark(var(--mantine-color-blue-9), #a5d8ff);
+  font-size: 0.9em;
+  text-align: center;
+  background: light-dark(var(--mantine-color-blue-0), #1c3a63);
+  border-radius: rem(8px);
+  font-variant-numeric: tabular-nums;
+}

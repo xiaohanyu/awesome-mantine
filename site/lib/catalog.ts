@@ -23,6 +23,8 @@ export interface Entry {
     /** The Mantine majors its peer range accepts, newest first. */
     mantine: number[];
   } | null;
+  /** The project's npm keywords and GitHub topics, for the search. */
+  keywords: string[];
 }
 
 export interface Catalog {

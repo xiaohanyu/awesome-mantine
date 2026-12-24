@@ -10,6 +10,7 @@
  * the previous site instead of publishing an empty one.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,7 +111,8 @@ async function readRepos(repos) {
     const fields = batch.map((repo, n) => {
       const [owner, name] = repo.split('/').map((part) => JSON.stringify(part));
       return `r${n}: repository(owner: ${owner}, name: ${name}) {
-        nameWithOwner stargazerCount pushedAt isArchived
+        nameWithOwner stargazerCount pushedAt
+        repositoryTopics(first: 20) { nodes { topic { name } } }
         root: object(expression: "HEAD:package.json") { ... on Blob { text } }
         inner: object(expression: "HEAD:package/package.json") { ... on Blob { text } }
       }`;
@@ -174,6 +176,7 @@ async function readPackage(name, tag, majors) {
     name,
     version: manifest.version,
     weeklyDownloads: null,
+    keywords: manifest.keywords ?? [],
     mantine:
       range && semver.validRange(range)
         ? majors.filter((major) => semver.intersects(range, `${major}.x`))
@@ -181,10 +184,20 @@ async function readPackage(name, tag, majors) {
   };
 }
 
+/** Words nearly every entry would carry: they would match everything and tell nothing. */
+const COMMON = /^(mantine|react|reactjs|javascript|typescript|js|ts|npm|package|library|libraries|components?|ui|web|frontend|css|html|hacktoberfest)$/;
+
+/** What a project says about itself, for the search: its npm keywords and GitHub topics. */
+function keywordsOf(repo, pack) {
+  const topics = repo?.repositoryTopics.nodes.map(({ topic }) => topic.name) ?? [];
+  const all = [...(pack?.keywords ?? []), ...topics].map((word) => String(word).toLowerCase().replace(/[\s_-]+/g, ' ').trim());
+  return [...new Set(all)].filter((word) => word && word.split(' ').some((part) => !COMMON.test(part)));
+}
+
 const decode = (text) => text.replace(/&amp;/g, '&').replace(/&#x2F;/gi, '/').replace(/&#38;/g, '&');
 
 /** The image a project chose for itself: its page's social card. */
-async function savePreview(entry) {
+async function readPreview(entry) {
   try {
     const { body: html, url: finalUrl } = await request(entry.url, { as: 'text' });
     const metas = html.match(/<meta\b[^>]*>/gi) ?? [];
@@ -202,11 +215,12 @@ async function savePreview(entry) {
     if (width < 400 || width / height < 1.2 || width / height > 3) {
       return null;
     }
-    await sharp(body)
-      .resize({ ...PREVIEW, fit: 'cover', position: 'centre' })
-      .webp({ quality: 78 })
-      .toFile(path.join(PREVIEWS, `${entry.id}.webp`));
-    return `/previews/${entry.id}.webp`;
+    // One card for several projects (a site and its sub-site) stays with the first of them.
+    const digest = createHash('sha256').update(body).digest('hex');
+    return {
+      digest,
+      image: await sharp(body).resize({ ...PREVIEW, fit: 'cover', position: 'centre' }).webp({ quality: 78 }).toBuffer(),
+    };
   } catch {
     return null;
   }
@@ -274,9 +288,18 @@ if (withPreviews) {
   await rm(PREVIEWS, { recursive: true, force: true });
   await mkdir(PREVIEWS, { recursive: true });
   // A github.com page's card only repeats the repository's name and numbers.
-  previews = await pool(entries, 10, (entry) =>
-    new URL(entry.url).hostname === 'github.com' ? null : savePreview(entry)
+  const cards = await pool(entries, 10, (entry) =>
+    new URL(entry.url).hostname === 'github.com' ? null : readPreview(entry)
   );
+  const used = new Set();
+  for (const [n, card] of cards.entries()) {
+    previews[n] = null;
+    if (card && !used.has(card.digest)) {
+      used.add(card.digest);
+      await writeFile(path.join(PREVIEWS, `${entries[n].id}.webp`), card.image);
+      previews[n] = `/previews/${entries[n].id}.webp`;
+    }
+  }
 } else {
   const files = new Set(await readdir(PREVIEWS).catch(() => []));
   previews = entries.map(({ id }) => (files.has(`${id}.webp`) ? `/previews/${id}.webp` : null));
@@ -291,6 +314,7 @@ const catalog = {
   })),
   entries: entries.map((entry, n) => {
     const repo = repos[repoOf(entry)];
+    const pack = packages[entry.id];
     return {
       ...entry,
       addedAt: dates[entry.id],
@@ -303,7 +327,8 @@ const catalog = {
             pushedAt: repo.pushedAt,
           }
         : null,
-      npm: packages[entry.id] ?? null,
+      npm: pack ? { name: pack.name, version: pack.version, weeklyDownloads: pack.weeklyDownloads, mantine: pack.mantine } : null,
+      keywords: keywordsOf(repo, pack),
     };
   }),
 };

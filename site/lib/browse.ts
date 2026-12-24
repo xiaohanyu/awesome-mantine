@@ -21,7 +21,7 @@ const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
 /** How well an entry answers a query; 0 when a word of it is nowhere. */
 export function score(entry: Entry, query: string): number {
   const name = entry.name.toLowerCase();
-  const rest = [entry.description, entry.section, entry.group, entry.npm?.name, entry.repo?.name]
+  const rest = [entry.description, entry.section, entry.group, entry.npm?.name, entry.repo?.name, ...entry.keywords]
     .join(' ')
     .toLowerCase();
   let total = 0;

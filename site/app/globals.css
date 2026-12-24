@@ -1,0 +1,77 @@
+:root {
+  --page-width: rem(1280px);
+  --gutter: rem(40px);
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    --gutter: rem(16px);
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+
+  @media (prefers-reduced-motion: reduce) {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  --card: light-dark(#fff, var(--mantine-color-dark-6));
+  --line: light-dark(#dbe4ee, #22344f);
+  --link: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3));
+  --focus: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* On the dark bands the blue ring would be lost. */
+header :focus-visible,
+footer :focus-visible,
+#suggest :focus-visible {
+  outline-color: #ffd43b;
+}
+
+.section-title {
+  margin: 0;
+  font-size: clamp(rem(30px), 3.2vw, rem(42px));
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.section-lead {
+  max-width: 60ch;
+  margin: rem(8px) 0 0;
+  color: var(--mantine-color-dimmed);
+  font-size: rem(17px);
+  text-wrap: pretty;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  z-index: 100;
+  top: rem(8px);
+  left: rem(8px);
+  padding: rem(10px) rem(16px);
+  color: #0b1a33;
+  font-weight: 800;
+  background: #ffd43b;
+  border-radius: rem(8px);
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}

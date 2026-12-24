@@ -2,7 +2,9 @@
   "name": "awesome-mantine-site",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "catalog": "node scripts/build-catalog.mjs",
     "dev": "next dev",
@@ -14,9 +16,7 @@
   "dependencies": {
     "@gfazioli/mantine-border-animate": "^3.2.3",
     "@gfazioli/mantine-cover-flow": "^1.0.0",
-    "@gfazioli/mantine-scene": "^2.2.23",
     "@gfazioli/mantine-scheme-transition": "^1.0.0",
-    "@gfazioli/mantine-text-animate": "^4.0.24",
     "@mantine/core": "9.9.1",
     "@mantine/hooks": "9.9.1",
     "@mantine/spotlight": "9.9.1",

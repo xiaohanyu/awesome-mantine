@@ -14,6 +14,7 @@ const entry = (name, more = {}) => ({
   preview: '/previews/x.webp',
   repo: null,
   npm: null,
+  keywords: [],
   ...more,
 });
 const names = (entries) => entries.map(({ name }) => name);
@@ -32,6 +33,8 @@ test('a name match comes before a description match, and every word must match',
   assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, query: ' TABLE ' })), ['React Table', 'Mantine DataTable', 'Mantine Gantt']);
   assert.deepEqual(names(browse(LIST, { ...NO_FILTERS, query: 'data-table' })), ['Mantine DataTable']);
   assert.deepEqual(browse(LIST, { ...NO_FILTERS, query: 'table zebra' }), []);
+  const tagged = [...LIST, entry('Planner', { keywords: ['calendar'] })];
+  assert.deepEqual(names(browse(tagged, { ...NO_FILTERS, query: 'calendar' })), ['Planner']);
 });
 
 test('filters combine', () => {

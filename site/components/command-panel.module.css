@@ -1,0 +1,34 @@
+.content {
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+.action[data-selected] {
+  --mantine-color-dimmed: #e7f5ff;
+
+  & .icon {
+    color: inherit;
+  }
+}
+
+.icon {
+  flex: none;
+  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3));
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+}
+
+.aside {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+
+  @mixin smaller-than $mantine-breakpoint-xs {
+    display: none;
+  }
+}
