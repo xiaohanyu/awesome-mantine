@@ -100,7 +100,7 @@ export const EntryCard = memo(function EntryCard({ entry }: { entry: Entry }) {
         <Facts entry={entry} />
         <div className={classes.foot}>
           {entry.npm ? (
-            <Install name={entry.npm.name} />
+            <Install name={entry.npm.install} />
           ) : (
             <span className={classes.place}>
               {entry.repo && !source ? (

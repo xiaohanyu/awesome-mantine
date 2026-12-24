@@ -18,6 +18,8 @@ export interface Entry {
   repo: { name: string; url: string; stars: number; pushedAt: string } | null;
   npm: {
     name: string;
+    /** What to install: the name, with its tag when that is not `latest`. */
+    install: string;
     version: string;
     weeklyDownloads: number | null;
     /** The Mantine majors its peer range accepts, newest first. */

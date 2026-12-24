@@ -57,4 +57,6 @@ test('a moved link or a new wording keeps the first date', () => {
 
 test('URLs compare without scheme, www, query or final slash', () => {
   assert.equal(normalizeUrl('http://www.Site.dev/a/?ref=x#top'), 'site.dev/a');
+  assert.equal(normalizeUrl('https://www.youtube.com/watch?v=Ab1&t=9'), 'youtube.com/watch?v=Ab1');
+  assert.notEqual(normalizeUrl('https://youtube.com/watch?v=Ab1'), normalizeUrl('https://youtube.com/watch?v=aB1'));
 });

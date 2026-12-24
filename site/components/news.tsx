@@ -74,13 +74,15 @@ export function News() {
 
       <div className={classes.releases}>
         <h2 className="section-title">Mantine releases</h2>
-        <a href={latest.url} className={classes.latest}>
-          <span className={classes.tag}>{latest.tagName}</span>
-          <span>Latest, {formatDate(latest.publishedAt)}</span>
-          <span className={classes.notes}>
-            Release notes <IconArrowUpRight size={18} aria-hidden />
-          </span>
-        </a>
+        {latest && (
+          <a href={latest.url} className={classes.latest}>
+            <span className={classes.tag}>{latest.tagName}</span>
+            <span>Latest, {formatDate(latest.publishedAt)}</span>
+            <span className={classes.notes}>
+              Release notes <IconArrowUpRight size={18} aria-hidden />
+            </span>
+          </a>
+        )}
         <ul className={classes.earlier}>
           {earlier.map((release) => (
             <li key={release.tagName}>

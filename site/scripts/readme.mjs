@@ -27,8 +27,15 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * An address as an identity: no scheme, `www`, fragment, tracking or final slash. YouTube's `v` and
+ * `list` stay, being the only part that tells two videos apart.
+ */
 export function normalizeUrl(url) {
-  return url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+  const { hostname, pathname, searchParams } = new URL(url);
+  const page = `${hostname.replace(/^www\./, '')}${pathname.replace(/\/+$/, '')}`.toLowerCase();
+  const own = ['v', 'list'].filter((key) => searchParams.has(key)).map((key) => `${key}=${searchParams.get(key)}`);
+  return own.length > 0 ? `${page}?${own.join('&')}` : page;
 }
 
 /** `**bold**`, `code` and `[text](url)` as plain text: a card shows no Markdown. */

@@ -174,6 +174,8 @@ async function readPackage(name, tag, majors) {
   const range = manifest.peerDependencies?.['@mantine/core'] ?? manifest.dependencies?.['@mantine/core'];
   return {
     name,
+    // What the numbers here are about: `npm install <name>` alone would take the latest tag.
+    install: tag === 'latest' ? name : `${name}@${tag}`,
     version: manifest.version,
     weeklyDownloads: null,
     keywords: manifest.keywords ?? [],
@@ -247,12 +249,12 @@ if (!Object.values(repos).some(Boolean)) {
 
 const { mantine } = await githubGraphql(`{
   mantine: repository(owner: "mantinedev", name: "mantine") {
-    releases(first: 5, orderBy: { field: CREATED_AT, direction: DESC }) {
+    releases(first: 50, orderBy: { field: CREATED_AT, direction: DESC }) {
       nodes { tagName name publishedAt url isPrerelease }
     }
   }
 }`);
-const releases = mantine.releases.nodes.filter((release) => !release.isPrerelease);
+const releases = mantine.releases.nodes.filter((release) => !release.isPrerelease).slice(0, 5);
 const { body: core } = await request('https://registry.npmjs.org/@mantine%2fcore/latest');
 const current = semver.major(core.version);
 const majors = Array.from({ length: 4 }, (_, n) => current - n);
@@ -327,7 +329,7 @@ const catalog = {
             pushedAt: repo.pushedAt,
           }
         : null,
-      npm: pack ? { name: pack.name, version: pack.version, weeklyDownloads: pack.weeklyDownloads, mantine: pack.mantine } : null,
+      npm: pack ? { name: pack.name, install: pack.install, version: pack.version, weeklyDownloads: pack.weeklyDownloads, mantine: pack.mantine } : null,
       keywords: keywordsOf(repo, pack),
     };
   }),
