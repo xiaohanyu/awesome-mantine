@@ -38,7 +38,7 @@ export function Facts({ entry }: { entry: Entry }) {
       {repo && (
         <span title="Last commit">
           <span className={classes.hidden}>Last commit </span>
-          {formatDate(repo.pushedAt)}
+          {formatDate(repo.lastCommitAt)}
         </span>
       )}
     </div>

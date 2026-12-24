@@ -17,7 +17,7 @@ export interface Entry {
   addedAt: string | null;
   /** An 800x420 WebP under /public, without the base path: pass it to `asset()`. */
   preview: string | null;
-  repo: { name: string; url: string; stars: number; pushedAt: string } | null;
+  repo: { name: string; url: string; stars: number; lastCommitAt: string } | null;
   npm: {
     name: string;
     /** What to install: the name, with its tag when that is not `latest`. */

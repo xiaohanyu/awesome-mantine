@@ -5,9 +5,9 @@
  *   npm run catalog                  everything (GITHUB_TOKEN, or the `gh` CLI's login)
  *   npm run catalog -- --no-previews skip the images
  *
- * Every lookup but the README is best effort: an entry whose numbers cannot be read is still
- * shown, without them. If GitHub or npm answers nothing at all the script fails, so a deploy keeps
- * the previous site instead of publishing an empty one.
+ * An entry whose numbers cannot be read is still shown, without them. When GitHub or npm refuses
+ * more than a tenth of what is asked, retries included, the script fails: a deploy then keeps the
+ * previous site instead of publishing one with its numbers gone.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -16,7 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import semver from 'semver';
 import sharp from 'sharp';
-import { datesFromHistory, normalizeUrl, parseReadme } from './readme.mjs';
+import { FORMAT, datesFromHistory, normalizeUrl, parseReadme } from './readme.mjs';
+import { request, requireMost } from './request.mjs';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(SITE, '..');
@@ -40,21 +41,6 @@ async function pool(items, size, run) {
   return results;
 }
 
-async function request(url, { as = 'json', timeout = 15_000, ...options } = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: { 'user-agent': 'awesome-mantine-site', ...options.headers },
-    signal: AbortSignal.timeout(timeout),
-  });
-  if (!response.ok) {
-    throw new Error(`${response.status} ${url}`);
-  }
-  if (as === 'buffer') {
-    return { body: Buffer.from(await response.arrayBuffer()), url: response.url };
-  }
-  return { body: await response[as](), url: response.url };
-}
-
 function git(...args) {
   return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
@@ -74,6 +60,7 @@ async function githubGraphql(query) {
   const { body } = await request('https://api.github.com/graphql', {
     method: 'POST',
     timeout: 30_000,
+    retries: 3,
     headers: { authorization: `bearer ${githubToken()}`, 'content-type': 'application/json' },
     body: JSON.stringify({ query }),
   });
@@ -83,8 +70,9 @@ async function githubGraphql(query) {
   return body.data;
 }
 
+/** Every README `main` has had, dated by when it landed there and not by when it was written. */
 function readmeHistory() {
-  const log = git('log', '--reverse', '--format=%H %aI', '--', 'README.md').trim().split('\n');
+  const log = git('log', '--first-parent', '--reverse', '--format=%H %cI', '--', 'README.md').trim().split('\n');
   return log.map((line) => {
     const [sha, date] = line.split(' ');
     return { date, markdown: git('show', `${sha}:README.md`) };
@@ -112,6 +100,7 @@ async function readRepos(repos) {
       const [owner, name] = repo.split('/').map((part) => JSON.stringify(part));
       return `r${n}: repository(owner: ${owner}, name: ${name}) {
         nameWithOwner stargazerCount pushedAt
+        defaultBranchRef { target { ... on Commit { committedDate } } }
         repositoryTopics(first: 20) { nodes { topic { name } } }
         root: object(expression: "HEAD:package.json") { ... on Blob { text } }
         inner: object(expression: "HEAD:package/package.json") { ... on Blob { text } }
@@ -149,7 +138,7 @@ async function readDownloads(names) {
   const missing = () => names.filter((name) => !(name in found));
   const search = async (text, from = 0) => {
     const query = new URLSearchParams({ text, size: '250', from: String(from) });
-    const { body } = await request(`https://registry.npmjs.org/-/v1/search?${query}`);
+    const { body } = await request(`https://registry.npmjs.org/-/v1/search?${query}`, { retries: 3 });
     for (const { package: { name }, downloads } of body.objects) {
       found[name] ??= downloads?.weekly ?? null;
     }
@@ -170,7 +159,7 @@ async function readDownloads(names) {
 }
 
 async function readPackage(name, tag, majors) {
-  const { body: manifest } = await request(`https://registry.npmjs.org/${name.replace('/', '%2f')}/${tag}`);
+  const { body: manifest } = await request(`https://registry.npmjs.org/${name.replace('/', '%2f')}/${tag}`, { retries: 3 });
   const range = manifest.peerDependencies?.['@mantine/core'] ?? manifest.dependencies?.['@mantine/core'];
   return {
     name,
@@ -229,7 +218,7 @@ async function readPreview(entry) {
 }
 
 const { entries, problems } = parseReadme(await readFile(path.join(ROOT, 'README.md'), 'utf8'));
-problems.forEach(({ line, text }) => warn(`README.md:${line} is not "- [Name](url) - Description.": ${text}`));
+problems.forEach(({ line, text }) => warn(`README.md:${line} is not ${FORMAT}: ${text.trim()}`));
 if (entries.length === 0) {
   throw new Error('No entry found in README.md');
 }
@@ -243,23 +232,26 @@ const dates = datesFromHistory(
 
 const repoOf = (entry) => hintFor(entry).repo ?? repoFromUrl(entry.url);
 const repos = await readRepos([...new Set(entries.map(repoOf).filter(Boolean))]);
-if (!Object.values(repos).some(Boolean)) {
-  throw new Error('GitHub answered for no repository');
-}
+requireMost('GitHub repositories', Object.values(repos).filter(Boolean).length, Object.keys(repos).length);
 
 const { mantine } = await githubGraphql(`{
   mantine: repository(owner: "mantinedev", name: "mantine") {
+    latestRelease { tagName name publishedAt url }
     releases(first: 50, orderBy: { field: CREATED_AT, direction: DESC }) {
       nodes { tagName name publishedAt url isPrerelease }
     }
   }
 }`);
-const releases = mantine.releases.nodes.filter((release) => !release.isPrerelease).slice(0, 5);
-const { body: core } = await request('https://registry.npmjs.org/@mantine%2fcore/latest');
+// The one Mantine marks as latest goes first: a fix to an older major may be more recent.
+const stable = mantine.releases.nodes.filter((release) => !release.isPrerelease);
+const latest = mantine.latestRelease ?? stable[0];
+const releases = [latest, ...stable.filter(({ tagName }) => tagName !== latest?.tagName)].filter(Boolean).slice(0, 5);
+const { body: core } = await request('https://registry.npmjs.org/@mantine%2fcore/latest', { retries: 3 });
 const current = semver.major(core.version);
 const majors = Array.from({ length: 4 }, (_, n) => current - n);
 
 const packages = {};
+let named = 0;
 await pool(entries.filter((entry) => entry.kind === 'library'), 8, async (entry) => {
   const hint = hintFor(entry);
   const name = hint.npm ?? publishedName(repos[repoOf(entry)]);
@@ -267,15 +259,14 @@ await pool(entries.filter((entry) => entry.kind === 'library'), 8, async (entry)
     warn(`${entry.name}: no npm package found, add it to site/data/hints.json`);
     return;
   }
+  named += 1;
   try {
     packages[entry.id] = await readPackage(name, hint.tag ?? 'latest', majors);
   } catch (error) {
     warn(`${entry.name}: ${error.message}`);
   }
 });
-if (Object.keys(packages).length === 0) {
-  throw new Error('npm answered for no package');
-}
+requireMost('npm packages', Object.keys(packages).length, named);
 const downloads = await readDownloads([...new Set(Object.values(packages).map(({ name }) => name))]);
 for (const pack of Object.values(packages)) {
   pack.weeklyDownloads = downloads[pack.name] ?? null;
@@ -284,6 +275,7 @@ const uncounted = Object.values(packages).filter(({ weeklyDownloads }) => weekly
 if (uncounted.length > 0) {
   warn(`no download count for ${uncounted.map(({ name }) => name).join(', ')}`);
 }
+requireMost('npm download counts', Object.keys(packages).length - uncounted.length, Object.keys(packages).length);
 
 let previews = [];
 if (withPreviews) {
@@ -328,7 +320,7 @@ const catalog = {
             name: repo.nameWithOwner,
             url: `https://github.com/${repo.nameWithOwner}`,
             stars: repo.stargazerCount,
-            pushedAt: repo.pushedAt,
+            lastCommitAt: repo.defaultBranchRef?.target?.committedDate ?? repo.pushedAt,
           }
         : null,
       npm: pack ? { name: pack.name, install: pack.install, version: pack.version, weeklyDownloads: pack.weeklyDownloads, mantine: pack.mantine } : null,

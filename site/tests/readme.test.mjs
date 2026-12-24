@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { datesFromHistory, normalizeUrl, parseReadme } from '../scripts/readme.mjs';
 
@@ -39,11 +38,31 @@ test('reads entries, sections and groups', () => {
   assert.deepEqual(problems, [{ line: 15, text: '- broken entry' }]);
 });
 
-test('every bullet of the real README is an entry', async () => {
-  const markdown = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
-  const { entries, problems } = parseReadme(markdown);
-  assert.deepEqual(problems, []);
-  assert.equal(entries.length, markdown.split('\n').filter((l) => /^[-*]\s+\**\[[^\]]+\]\(http/.test(l)).length);
+test('reads small slips and reports every other bullet', () => {
+  const { entries, problems } = parseReadme(`## Libraries
+- [Trailing](https://a.dev/1) -
+- [Em](https://a.dev/2) — Em dash.
+- [Colon](https://a.dev/3): Colon.
+  - [Nested](https://a.dev/4) - Indented.
++ [Plus](https://a.dev/5) - Plus.
+-[Tight](https://a.dev/6) - No space.
+- [Port](https://a.dev:port/7) - Broken address.
+- [Bare](https://a.dev/8) No dash.
+`);
+  assert.deepEqual(
+    entries.map((e) => [e.name, e.description]),
+    [['Trailing', ''], ['Em', 'Em dash.'], ['Colon', 'Colon.'], ['Nested', 'Indented.'], ['Plus', 'Plus.']]
+  );
+  assert.deepEqual(problems.map((p) => p.line), [7, 8, 9]);
+});
+
+test('a broken address in a past README does not stop the build', () => {
+  const { entries } = parseReadme('## Libraries\n- [New](https://a.dev/x) - x');
+  const dates = datesFromHistory(entries, [
+    { date: '2025-01-01', markdown: '- [Other](https://a.dev:port/x) - x' },
+    { date: '2026-01-01', markdown: '- [New](https://a.dev/x) - x' },
+  ]);
+  assert.deepEqual(dates, { new: '2026-01-01' });
 });
 
 test('a moved link or a new wording keeps the first date', () => {

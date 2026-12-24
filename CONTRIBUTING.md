@@ -3,8 +3,8 @@
 - Use the following format:
   - PR title: "Add &lt;some project or library&gt;"
   - Content
-    - "\[Project or library\](Link)"
-    - A short description about why
+    - `- [Project or library](https://link) - A short description about why.`
+    - The page is built from these lines, so keep the ` - ` between the link and the description
 - The link should be the name of the package or project
 - Links and categories should be sorted alphabetically
 - Add one link per pull-request

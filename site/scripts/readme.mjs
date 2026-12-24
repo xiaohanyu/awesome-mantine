@@ -3,9 +3,11 @@
  * never adds, hides or rewrites one.
  *
  * An entry is `- [Name](https://url) - Description.` under a `##` section, optionally under a
- * `###` group. A bullet that looks like an entry and does not parse is reported, never dropped
- * in silence.
+ * `###` group. Small slips (another dash, a colon, an indent) are read all the same; any other
+ * bullet that does not parse is reported, never dropped in silence.
  */
+
+export const FORMAT = '"- [Name](https://url) - Description."';
 
 /** Sections that hold the site's own furniture instead of entries. */
 const NOT_A_LIST = new Set(['Contents']);
@@ -65,12 +67,12 @@ export function parseReadme(markdown) {
       }
       return;
     }
-    if (!section || NOT_A_LIST.has(section) || !/^[-*]\s/.test(line)) {
+    if (!section || NOT_A_LIST.has(section) || !/^\s*[-*+][\s[]/.test(line)) {
       return;
     }
 
-    const match = line.match(/^[-*]\s+(?:\*\*)?\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)(?:\*\*)?(?:\s+[-–:]\s+(.+))?\s*$/);
-    if (!match) {
+    const match = line.match(/^\s*[-*+]\s+(?:\*\*)?\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)(?:\*\*)?(?:\s*[-–—:](?:\s+(.*))?)?\s*$/);
+    if (!match || !URL.canParse(match[2])) {
       problems.push({ line: index + 1, text: line });
       return;
     }
@@ -107,7 +109,10 @@ export function datesFromHistory(entries, versions) {
     const urls = new Set();
     const names = new Set();
     for (const [, name, url] of markdown.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)) {
-      urls.add(normalizeUrl(url));
+      // A past version may hold a broken address, corrected since.
+      if (URL.canParse(url)) {
+        urls.add(normalizeUrl(url));
+      }
       names.add(slugify(name.split('/').pop()));
     }
     return { date, urls, names };

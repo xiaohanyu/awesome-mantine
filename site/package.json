@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "check-readme": "node scripts/check-readme.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "dev": "next dev",
     "build": "next build",

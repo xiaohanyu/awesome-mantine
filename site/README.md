@@ -12,6 +12,10 @@ entry, edit the README: nothing here has to be touched.
 3. The `Site` workflow does both on every push to `main` that touches the README or this folder, and
    once a day for fresh numbers. If GitHub or npm does not answer, the published site stays as it is.
 
+On a pull request the workflow only builds, and fails when a bullet of the README is not in the form
+`- [Name](https://url) - Description.` On `main` such a bullet is left out with a warning, and the rest
+of the page is published. `npm run check-readme` runs the same check by hand.
+
 An entry under a new `##` or `###` heading shows up on its own. `data/hints.json` says where to find
 the repository or the npm package when an entry's link does not lead there; it is optional.
 

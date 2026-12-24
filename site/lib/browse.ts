@@ -45,7 +45,7 @@ const COMPARE: Record<Exclude<Sort, 'featured'>, (a: Entry, b: Entry) => number>
   newest: (a, b) => time(b.addedAt) - time(a.addedAt),
   stars: (a, b) => (b.repo?.stars ?? -1) - (a.repo?.stars ?? -1),
   downloads: (a, b) => (b.npm?.weeklyDownloads ?? -1) - (a.npm?.weeklyDownloads ?? -1),
-  updated: (a, b) => time(b.repo?.pushedAt) - time(a.repo?.pushedAt),
+  updated: (a, b) => time(b.repo?.lastCommitAt) - time(a.repo?.lastCommitAt),
   name: (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
 };
 
@@ -104,7 +104,8 @@ export function fromSearch(search: string): Filters {
 
 /**
  * The entries in the spotlight: a different handful each day, picked by the date alone, one per
- * owner, among those with a preview and a commit in the last year. Nobody chooses them.
+ * owner, among those with a preview and, where the repository is known, a commit in the last year.
+ * Nobody chooses them.
  */
 export function spotlight(entries: Entry[], date: string, count = 7): Entry[] {
   const day = Math.floor(Date.parse(date) / 86_400_000);
@@ -120,7 +121,7 @@ export function spotlight(entries: Entry[], date: string, count = 7): Entry[] {
   const owners = new Set<string>();
   return entries
     .filter((e) => e.preview && e.kind !== 'video' && e.section !== 'Official Links')
-    .filter((e) => !e.repo || Date.parse(e.repo.pushedAt) > year)
+    .filter((e) => !e.repo || Date.parse(e.repo.lastCommitAt) > year)
     .sort((a, b) => hash(a.id) - hash(b.id))
     .filter(({ owner }) => !owners.has(owner) && owners.add(owner))
     .slice(0, count);

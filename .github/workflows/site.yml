@@ -41,6 +41,9 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm test
+      # Only before the merge: on main a slip costs its own entry and a warning, never the page.
+      - run: npm run check-readme
+        if: github.event_name == 'pull_request'
       - run: npm run catalog
         env:
           GITHUB_TOKEN: ${{ github.token }}

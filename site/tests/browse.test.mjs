@@ -22,7 +22,7 @@ const names = (entries) => entries.map(({ name }) => name);
 const LIST = [
   entry('Mantine Gantt', { description: 'Chart with a table view.', npm: { name: 'mantine-gantt', mantine: [9] } }),
   entry('Mantine DataTable', { npm: { name: 'mantine-datatable', mantine: [9, 8], weeklyDownloads: 50 } }),
-  entry('React Table', { group: 'Data', addedAt: '2026-05-01', repo: { name: 'a/b', stars: 9, pushedAt: '2026-06-01' } }),
+  entry('React Table', { group: 'Data', addedAt: '2026-05-01', repo: { name: 'a/b', stars: 9, lastCommitAt: '2026-06-01' } }),
   entry('Vite template', { kind: 'template' }),
 ];
 
@@ -59,12 +59,12 @@ test('filters survive the URL, and a made-up URL is harmless', () => {
 
 test('the spotlight changes by the day, not by the hour, one entry per owner', () => {
   const many = Array.from({ length: 30 }, (_, n) =>
-    entry(`P${n}`, { owner: `owner${n % 10}`, repo: { name: `owner${n % 10}/p${n}`, stars: 1, pushedAt: '2026-12-01' } })
+    entry(`P${n}`, { owner: `owner${n % 10}`, repo: { name: `owner${n % 10}/p${n}`, stars: 1, lastCommitAt: '2026-12-01' } })
   );
   const pick = (date) => names(spotlight(many, date));
   assert.deepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-24T23:00:00Z'));
   assert.notDeepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-25T01:00:00Z'));
   const owners = spotlight(many, '2026-12-24').map((e) => e.owner);
   assert.equal(new Set(owners).size, 7);
-  assert.deepEqual(spotlight([entry('Old', { repo: { name: 'a/b', stars: 1, pushedAt: '2020-01-01' } })], '2026-12-24'), []);
+  assert.deepEqual(spotlight([entry('Old', { repo: { name: 'a/b', stars: 1, lastCommitAt: '2020-01-01' } })], '2026-12-24'), []);
 });
