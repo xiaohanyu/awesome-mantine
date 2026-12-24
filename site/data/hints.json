@@ -1,5 +1,5 @@
 {
-  "$comment": "Where to find the repository and the npm package of an entry when its URL does not say. `was` is the URL it had before. Only lookups: names, links and descriptions come from the README.",
+  "$comment": "Where to find the repository and the npm package of an entry when its URL does not say. `was` is the URL it had before. `owner` is the author's GitHub account, for a site that does not show it. Only lookups: names, links and descriptions come from the README.",
   "blocknotejs.org/docs/getting-started/mantine": {
     "repo": "TypeCellOS/BlockNote",
     "npm": "@blocknote/mantine"
@@ -7,8 +7,20 @@
   "docmost.com": {
     "repo": "docmost/docmost"
   },
+  "findergit.app": {
+    "owner": "gfazioli"
+  },
   "github.com/icflorescu/mantine-start": {
     "was": "https://github.com/icflorescu/mantine-tanstack-start-template"
+  },
+  "lancetta.app": {
+    "owner": "gfazioli"
+  },
+  "mantine-extensions.vercel.app": {
+    "owner": "gfazioli"
+  },
+  "netfox.app": {
+    "owner": "gfazioli"
   },
   "orwa-mahmoud.github.io/adapttable": {
     "repo": "orwa-mahmoud/adapttable",
@@ -25,5 +37,8 @@
     "repo": "KevinVandy/mantine-react-table",
     "npm": "mantine-react-table",
     "tag": "beta"
+  },
+  "wpbones.com": {
+    "owner": "gfazioli"
   }
 }

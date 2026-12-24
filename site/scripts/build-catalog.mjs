@@ -319,6 +319,8 @@ const catalog = {
     const pack = packages[entry.id];
     return {
       ...entry,
+      // Whose it is, so that the spotlight never shows one author twice.
+      owner: (hintFor(entry).owner ?? repoOf(entry)?.split('/')[0] ?? new URL(entry.url).hostname).toLowerCase(),
       addedAt: dates[entry.id],
       preview: previews[n],
       repo: repo

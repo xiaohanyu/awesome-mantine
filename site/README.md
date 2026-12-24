@@ -28,3 +28,6 @@ npm run dev
 
 Repository **Settings > Pages > Build and deployment > Source: GitHub Actions**, then run the `Site`
 workflow once from the **Actions** tab.
+
+GitHub pauses scheduled workflows after 60 days without activity in the repository. If the numbers get
+old, enable the workflow again from the **Actions** tab.

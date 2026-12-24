@@ -117,12 +117,11 @@ export function spotlight(entries: Entry[], date: string, count = 7): Entry[] {
     value = Math.imul(value ^ (value >>> 15), 2246822507);
     return (value ^ (value >>> 13)) >>> 0;
   };
-  const owner = (entry: Entry) => entry.repo?.name.split('/')[0] ?? new URL(entry.url).hostname;
   const owners = new Set<string>();
   return entries
     .filter((e) => e.preview && e.kind !== 'video' && e.section !== 'Official Links')
     .filter((e) => !e.repo || Date.parse(e.repo.pushedAt) > year)
     .sort((a, b) => hash(a.id) - hash(b.id))
-    .filter((entry) => !owners.has(owner(entry)) && owners.add(owner(entry)))
+    .filter(({ owner }) => !owners.has(owner) && owners.add(owner))
     .slice(0, count);
 }

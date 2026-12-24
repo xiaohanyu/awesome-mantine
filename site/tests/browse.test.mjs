@@ -10,6 +10,7 @@ const entry = (name, more = {}) => ({
   kind: 'library',
   section: 'Libraries',
   group: null,
+  owner: name.toLowerCase(),
   addedAt: '2026-01-01',
   preview: '/previews/x.webp',
   repo: null,
@@ -58,12 +59,12 @@ test('filters survive the URL, and a made-up URL is harmless', () => {
 
 test('the spotlight changes by the day, not by the hour, one entry per owner', () => {
   const many = Array.from({ length: 30 }, (_, n) =>
-    entry(`P${n}`, { repo: { name: `owner${n % 10}/p${n}`, stars: 1, pushedAt: '2026-12-01' } })
+    entry(`P${n}`, { owner: `owner${n % 10}`, repo: { name: `owner${n % 10}/p${n}`, stars: 1, pushedAt: '2026-12-01' } })
   );
   const pick = (date) => names(spotlight(many, date));
   assert.deepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-24T23:00:00Z'));
   assert.notDeepEqual(pick('2026-12-24T01:00:00Z'), pick('2026-12-25T01:00:00Z'));
-  const owners = spotlight(many, '2026-12-24').map((e) => e.repo.name.split('/')[0]);
+  const owners = spotlight(many, '2026-12-24').map((e) => e.owner);
   assert.equal(new Set(owners).size, 7);
   assert.deepEqual(spotlight([entry('Old', { repo: { name: 'a/b', stars: 1, pushedAt: '2020-01-01' } })], '2026-12-24'), []);
 });

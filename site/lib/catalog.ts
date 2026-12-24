@@ -11,6 +11,8 @@ export interface Entry {
   /** The README's `##` and `###` headings the entry sits under. */
   section: string;
   group: string | null;
+  /** The GitHub account behind it, or its site when that is not known. */
+  owner: string;
   /** When the entry joined the list, ISO. */
   addedAt: string | null;
   /** An 800x420 WebP under /public, without the base path: pass it to `asset()`. */
