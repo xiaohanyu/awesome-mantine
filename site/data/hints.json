@@ -19,6 +19,10 @@
   "mantine-extensions.vercel.app": {
     "owner": "gfazioli"
   },
+  "mantine-react-table.com": {
+    "repo": "KevinVandy/mantine-react-table",
+    "npm": "mantine-react-table"
+  },
   "netfox.app": {
     "owner": "gfazioli"
   },

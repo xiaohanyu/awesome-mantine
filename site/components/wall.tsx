@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { NO_FILTERS, toSearch, type Filters } from '@/lib/browse';
-import type { Kind } from '@/lib/catalog';
+import { catalog, type Kind } from '@/lib/catalog';
 import { countWith, useFilters } from './filters';
 import { plural } from './format';
 import { Motif, type MotifName } from './motifs';
@@ -37,10 +37,28 @@ const COLUMNS: Card[][] = [
   ],
 ];
 
+/** The same corners for a README whose libraries are one list, with no `###` headings. */
+const FLAT: Card[][] = [
+  [
+    { label: 'Libraries', motif: 'controls', kind: 'library' },
+    { label: 'Videos', motif: 'play', kind: 'video' },
+  ],
+  [
+    { label: 'Templates', motif: 'code', kind: 'template' },
+    { label: 'Apps', motif: 'dashboard', kind: 'app' },
+  ],
+  [
+    { label: 'Tools', motif: 'palette', kind: 'tool' },
+    { label: 'Resources', motif: 'links', kind: 'resource' },
+  ],
+];
+
+const grouped = catalog.entries.some(({ kind, group }) => kind === 'library' && group);
+
 /** The groups are the README's headings: a card whose heading was renamed goes, instead of leading nowhere. */
-const columns = COLUMNS.map((cards) =>
-  cards.filter(({ kind, group = null }) => countWith(NO_FILTERS, { kind, group }) > 0)
-).filter((cards) => cards.length > 0);
+const columns = (grouped ? COLUMNS : FLAT)
+  .map((cards) => cards.filter(({ kind, group = null }) => countWith(NO_FILTERS, { kind, group }) > 0))
+  .filter((cards) => cards.length > 0);
 
 const EASE = 0.12;
 
