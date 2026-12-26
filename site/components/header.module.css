@@ -1,0 +1,93 @@
+/* The header lies on the hero, which is dark in both schemes. */
+.header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-lg);
+  width: min(100% - 2 * var(--gutter), var(--page-width));
+  margin-inline: auto;
+  padding-block: rem(18px);
+  color: #fff;
+
+  /* The wall runs up behind the buttons: a shade keeps them readable. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 -50vw auto;
+    height: 170%;
+    background: linear-gradient(light-dark(#0a1830, #050b18) 45%, transparent);
+    pointer-events: none;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: rem(10px);
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.nav {
+  display: flex;
+  gap: rem(4px);
+
+  @mixin smaller-than $mantine-breakpoint-md {
+    display: none;
+  }
+}
+
+.link {
+  padding: rem(8px) rem(12px);
+  color: #d0ebff;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
+
+  @mixin hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+.tools {
+  display: flex;
+  gap: rem(8px);
+  margin-inline-start: auto;
+}
+
+.icon,
+.jump {
+  color: #fff;
+  background: #0b1f3f;
+  border-color: rgb(165 216 255 / 0.3);
+
+  @mixin hover {
+    background: #16335f;
+    border-color: rgb(165 216 255 / 0.55);
+  }
+}
+
+.kbd {
+  color: #d0ebff;
+  background: rgb(255 255 255 / 0.12);
+  border-color: transparent;
+}
+
+.jump {
+  @mixin smaller-than $mantine-breakpoint-sm {
+    display: none;
+  }
+}
+
+.jumpSmall {
+  @mixin larger-than $mantine-breakpoint-sm {
+    display: none;
+  }
+}

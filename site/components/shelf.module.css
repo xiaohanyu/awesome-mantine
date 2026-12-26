@@ -1,0 +1,86 @@
+.section {
+  padding-block: rem(72px) rem(80px);
+  overflow: clip;
+  background: linear-gradient(light-dark(#e3eefa, #0f2140), var(--mantine-color-body));
+}
+
+.head,
+.caption {
+  width: min(100% - 2 * var(--gutter), var(--page-width));
+  margin-inline: auto;
+}
+
+.flow {
+  margin-top: rem(36px);
+
+  /* A cover takes at most half the shelf: on a phone the shelf is wider than the page. */
+  @mixin smaller-than $mantine-breakpoint-sm {
+    width: 160%;
+    margin-inline: -30%;
+  }
+}
+
+.caption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: rem(24px);
+  margin-top: rem(-34px);
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: rem(12px);
+    margin-top: rem(-20px);
+
+    & > button {
+      grid-row: 1;
+    }
+
+    & > button:first-child {
+      justify-self: end;
+    }
+  }
+}
+
+.text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, rem(480px));
+
+  /* As tall as the longest description, so the page never moves under the shelf. */
+  min-height: rem(188px);
+  text-align: center;
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: rem(204px);
+  }
+
+  & h3 {
+    margin: 0;
+    font-size: rem(26px);
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  & p {
+    margin: rem(6px) 0 rem(12px);
+    color: light-dark(#3a485c, #c0cee1);
+    text-wrap: balance;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: rem(6px) rem(16px);
+  margin-bottom: rem(18px);
+}

@@ -1,0 +1,8 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# Generated from the README by `npm run catalog`
+data/catalog.json
+public/previews/

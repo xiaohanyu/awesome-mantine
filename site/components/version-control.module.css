@@ -1,0 +1,33 @@
+.root {
+  flex: none;
+  background: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-8));
+
+  &[data-dark] {
+    background: rgb(4 14 34 / 0.5);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  }
+}
+
+.label {
+  min-width: rem(42px);
+  color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &[data-active],
+  &[data-active]:hover {
+    color: #fff;
+  }
+
+  [data-dark] &:not([data-active]) {
+    color: #d0ebff;
+
+    @mixin hover {
+      color: #fff;
+    }
+  }
+}
+
+.indicator {
+  background: var(--mantine-color-blue-8);
+}

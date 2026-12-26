@@ -1,0 +1,40 @@
+{
+  "name": "awesome-mantine-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check-readme": "node scripts/check-readme.mjs",
+    "catalog": "node scripts/build-catalog.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "npx --yes serve out",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'tests/*.test.mjs'"
+  },
+  "dependencies": {
+    "@gfazioli/mantine-border-animate": "^3.2.3",
+    "@gfazioli/mantine-cover-flow": "^1.0.0",
+    "@gfazioli/mantine-scheme-transition": "^1.0.0",
+    "@mantine/core": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@mantine/spotlight": "9.9.1",
+    "@tabler/icons-react": "^3.55.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "postcss": "^8.5.34",
+    "postcss-preset-mantine": "1.18.0",
+    "postcss-simple-vars": "^7.0.1",
+    "semver": "^7.8.6",
+    "sharp": "^0.35.6",
+    "typescript": "6.0.3"
+  }
+}
